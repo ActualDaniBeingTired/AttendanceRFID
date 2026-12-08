@@ -1,7 +1,4 @@
-# Wokwi Library List
-# See https://docs.wokwi.com/guides/libraries
-
-# Automatically added based on includes:
-LiquidCrystal I2C
-
-MFRC522
+# Install these in Arduino IDE (Tools > Manage Libraries) + the "esp32" board package
+MFRC522 (by GithubCommunity / Miguel Balboa)
+LiquidCrystal I2C (by Frank de Brabander)
+ArduinoJson (by Benoit Blanchon), version 7.x

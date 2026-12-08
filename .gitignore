@@ -1,0 +1,6 @@
+.env
+server/.env
+sketch/config.h
+server/.venv/
+__pycache__/
+*.pyc

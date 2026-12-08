@@ -1,3 +1,6 @@
+
+
+
 SELECT * FROM students;
 SELECT * FROM cards;
 SELECT * FROM attendance;

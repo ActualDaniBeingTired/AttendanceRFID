@@ -1,12 +1,13 @@
-Using the Schema.sql  
-1. Install PostgreSQL.
-2. Make a new Database named AttendanceRFID or whatever you want it to be called. 
-3. Use the QueryTool and change the Workspace to AttendanceRFID(YOUR_DATABASE) 
-4. Copypaste and run "Schema.sql" on the query, It's to create the schema for our database. Students table is filled with the list of students. Cards table is filled with the assigned student's card, mind you- that one student may own 2 or more cards. Attendance table to show what student attend or they're absent THIS IS THE MAIN ONE, THE IMPORTANT ONE. The last is Unknown table that is filled with unknown. 
+Database setup
+--------------
+You normally do NOT need to do this by hand: start.bat (or "python setup_db.py" inside server/)
+creates the database and tables automatically. Add --seed to load the fake data.
 
-5. Copypaste and run "FakeDataForAttendanceRFID.sql" on the query. it's to make a fake data so we can use the Query
+Manual way (pgAdmin), if you prefer:
+1. Create a database named AttendanceRFID.
+2. Query Tool -> run Schema.sql (safe to run again, it only creates missing tables).
+3. Optional: run FakeDataForAttendanceRFID.sql ONCE for demo students.
+4. Query.sql has handy test queries.
 
-6. Use the other listed SQL to test the database or make your own ^^
-
-- Your Beloved, Dani. 
-
+Tables: students, cards (a student may own several cards), attendance (one row per student per day),
+unknown (taps of cards that are not registered).
