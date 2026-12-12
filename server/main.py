@@ -30,7 +30,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from migrate import migrate
+from migrate import check_backup, migrate, restore
 
 BASE = Path(__file__).resolve().parent
 load_dotenv(BASE / ".env")
@@ -967,7 +967,7 @@ def undo_change(change_id: int):
 
 @app.get("/api/backup", dependencies=[Depends(require_admin)])
 def backup():
-    """All data in one file. Put it back with: python setup_db.py --restore FILE"""
+    """All data in one file, for /api/restore."""
     with cursor() as cur:
         cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")      # all tables from one moment
         tables = {}
@@ -976,6 +976,21 @@ def backup():
                         .format(pgsql.Identifier(t), pgsql.Identifier(key)))
             tables[t] = [r["r"] for r in cur.fetchall()]
     return {"created_at": utc_iso(), "tables": tables}
+
+
+@app.post("/api/restore", dependencies=[Depends(require_admin)])
+def restore_backup(data: dict):
+    """Replaces all data with a backup, all or nothing."""
+    try:
+        tables = check_backup(data)
+        with cursor() as cur:
+            restore(cur, tables)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except (psycopg2.DataError, psycopg2.IntegrityError):
+        raise HTTPException(400, "The backup file is damaged. Nothing was changed.")
+    ENROL.clear()
+    return {"status": "ok"}
 
 
 class EnrolRequest(BaseModel):

@@ -1,8 +1,13 @@
 """Brings an existing database up to date. Safe to run many times, deletes no data.
 
 Used by main.py when the server connects (so Render upgrades the database by
-itself) and by setup_db.py.
+itself) and by setup_db.py. Both also use restore() to load a backup file.
 """
+import json
+
+from psycopg2 import sql
+
+BACKUP_TABLES = ("students", "classes", "cards", "attendance", "unknown", "settings")   # parents first
 
 MIGRATION = """
 SELECT pg_advisory_xact_lock(727001);   -- two servers starting together wait for each other
@@ -54,3 +59,28 @@ CREATE INDEX IF NOT EXISTS idx_classes_date    ON classes (class_date);
 
 def migrate(cur):
     cur.execute(MIGRATION)
+
+
+def check_backup(data):
+    """Returns the tables of a backup file, or raises ValueError if it is something else."""
+    tables = data.get("tables") if isinstance(data, dict) else None
+    if not isinstance(tables, dict) or not all(
+            isinstance(tables.get(t), list) and all(isinstance(r, dict) for r in tables[t]) for t in BACKUP_TABLES):
+        raise ValueError("This is not a backup file from this website")
+    return tables
+
+
+def restore(cur, tables):
+    """Replaces ALL data. Run it in one transaction, so a bad file changes nothing.
+
+    The list of changes is emptied too: it describes rows that are no longer there.
+    """
+    cur.execute("TRUNCATE students, classes, cards, attendance, unknown, settings, changes RESTART IDENTITY")
+    for t in BACKUP_TABLES:
+        # (SELECT r ... LIMIT 0) is an empty row of that table, it tells PostgreSQL the column types
+        cur.execute(sql.SQL("""INSERT INTO {t} OVERRIDING SYSTEM VALUE
+                               SELECT * FROM jsonb_populate_recordset((SELECT r FROM {t} r LIMIT 0), %s::jsonb)""")
+                    .format(t=sql.Identifier(t)), (json.dumps(tables[t]),))
+        if t not in ("cards", "settings"):      # continue numbering after the restored ids
+            cur.execute(sql.SQL("""SELECT setval(pg_get_serial_sequence(%s, 'id'), COALESCE(MAX(id), 0) + 1, false)
+                                     FROM {}""").format(sql.Identifier(t)), (t,))

@@ -10,7 +10,7 @@
     document.documentElement.dataset.theme = localStorage.getItem('theme')
       || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3">
+  <link rel="stylesheet" href="/static/style.css?v=4">
 </head>
 <body>
 <div class="app-shell">
@@ -137,6 +137,10 @@
         <button class="button quiet" id="backup-btn"><svg><use href="/static/icons.svg#download-simple"/></svg>Download backup</button>
       </article>
       <article class="panel">
+        <h2>Restore a backup</h2><p>Replaces everything on the website with the contents of a backup file. You see what is in it before anything happens.</p>
+        <label class="drop-zone" id="drop-zone"><input type="file" id="restore-file" accept=".json,application/json"><svg><use href="/static/icons.svg#upload-simple"/></svg><span><b>Choose a backup file</b> or drag it here</span></label>
+      </article>
+      <article class="panel">
         <div class="panel-heading"><div><h2>Recent changes</h2><p>The last 100 edits made from this website. Card taps are not listed.</p></div></div>
         <ul id="changes-list" class="change-list"><li class="empty-state">Loading</li></ul>
       </article>
@@ -166,6 +170,6 @@
 </dialog>
 <div id="toast" class="toast" popover="manual" role="status"><span id="toast-text"></span><button id="toast-undo" hidden>Undo</button></div>
 <div id="chart-tip" class="chart-tip" hidden></div>
-<script src="/static/app.js?v=3"></script>
+<script src="/static/app.js?v=4"></script>
 </body>
 </html>

@@ -193,6 +193,12 @@ td.empty-state { display: table-cell; }
 .change-list { margin-top: 10px; }
 .change-list small { display: block; }
 
+.drop-zone { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; padding: 26px 16px; border: 2px dashed var(--line); border-radius: var(--radius); color: var(--muted); cursor: pointer; }
+.drop-zone b { color: var(--accent-ink); }
+.drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop-zone:hover, .drop-zone:focus-within, .drop-zone.over { border-color: var(--accent); background: var(--accent-soft); }
+dialog td, dialog th { padding: 7px 12px 7px 0; }
+
 /* ---------- pop-ups ---------- */
 dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--lift); }
 dialog::backdrop { background: rgba(13, 18, 32, .55); }
@@ -258,12 +264,12 @@ dialog h2 { font-size: 20px; }
   .detail-head { gap: 16px; }
   .detail-head .donut { width: 92px; height: 92px; }
   /* each table row becomes a small block instead of a wide line */
-  thead, .hide-phone { display: none; }
-  table, tbody { display: block; }
-  tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
-  tr:first-child { border-top: 0; }
-  td { padding: 0; border: 0; }
-  td:first-child { flex: 1 0 100%; }
+  .main thead, .hide-phone { display: none; }
+  .main table, .main tbody { display: block; }
+  .main tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .main tr:first-child { border-top: 0; }
+  .main td { padding: 0; border: 0; }
+  .main td:first-child { flex: 1 0 100%; }
   td[data-label]::before { content: attr(data-label) " "; color: var(--muted); font-size: 13px; }
   td.actions { margin-left: auto; }
   td.empty-state { display: block; }

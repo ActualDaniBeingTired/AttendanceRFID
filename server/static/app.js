@@ -551,17 +551,58 @@ async function loadChanges() {
     : '<li class="empty-state">No changes yet</li>';
 }
 $('changes-list').addEventListener('click', (e) => { const b = e.target.closest('[data-undo]'); if (b) undo(b.dataset.undo); });
+function downloadBackup(data, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = `${name}-${isoToday()}-${fmtClock(new Date()).replaceAll(':', '')}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 $('backup-btn').addEventListener('click', async () => {
   try {
-    const data = await admin('/api/backup', 'GET');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    a.download = `attendance-backup-${isoToday()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadBackup(await admin('/api/backup', 'GET'), 'attendance-backup');
     toast('Backup downloaded');
   } catch (e) { showError(e); }
 });
+
+/* Reads the file, shows what would change, and only replaces the data after a confirmation. */
+async function restoreForm(file) {
+  const notBackup = 'This is not a backup file from this website';
+  let backup, now;
+  try {
+    try { backup = JSON.parse(await file.text()); } catch (_) { throw new Error(notBackup); }
+    if (!Array.isArray(backup?.tables?.students)) throw new Error(notBackup);
+    now = await admin('/api/backup', 'GET');
+  } catch (e) { showError(e); return; }
+  const count = (b, t) => b.tables[t]?.length ?? 0;
+  const rows = [['students', 'Students'], ['cards', 'Cards'], ['classes', 'Classes'], ['attendance', 'Attendance records']];
+  openForm({
+    title: 'Replace all data?', save: 'Replace all data', danger: true,
+    body: `<p>${esc(file.name)}${backup.created_at ? `<br>Made on ${esc(fmtDateTime(backup.created_at))}` : ''}</p>
+      <table><thead><tr><th></th><th>Now</th><th>In this backup</th></tr></thead><tbody>${rows.map(([t, label]) =>
+        `<tr><td>${label}</td><td class="number">${count(now, t)}</td><td class="number"><b>${count(backup, t)}</b></td></tr>`).join('')}</tbody></table>
+      <p class="warning">Everything added after this backup will be gone, and the list of recent changes is emptied. A copy of the current data is downloaded first, so you can go back.</p>`,
+    onSave: async () => {
+      downloadBackup(await admin('/api/backup', 'GET'), 'before-restore');
+      await admin('/api/restore', 'POST', backup);
+      closeModal();
+      toast('Backup restored');
+      refresh(); checkHealth();
+    },
+  });
+}
+$('restore-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';                               // so the same file can be chosen again
+  if (file) restoreForm(file);
+});
+// A file dropped beside the box would make the browser leave the page, so stop that everywhere.
+['dragover', 'drop'].forEach(type => document.addEventListener(type, (e) => {
+  e.preventDefault();
+  const zone = e.target.closest?.('#drop-zone');
+  $('drop-zone').classList.toggle('over', type === 'dragover' && Boolean(zone));
+  if (type === 'drop' && zone && e.dataTransfer.files[0]) restoreForm(e.dataTransfer.files[0]);
+}));
 
 /* ---------- start ---------- */
 showThemeIcon();

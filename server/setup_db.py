@@ -17,7 +17,7 @@ from psycopg2 import sql
 from psycopg2.extensions import make_dsn, parse_dsn
 from dotenv import load_dotenv
 
-from migrate import migrate
+from migrate import check_backup, migrate, restore
 
 BASE = Path(__file__).resolve().parent
 SQL_DIR = BASE.parent / "sql"
@@ -106,20 +106,16 @@ if "--demo" in sys.argv:
 
 if "--restore" in sys.argv:
     path = Path(sys.argv[sys.argv.index("--restore") + 1])
-    tables = json.loads(path.read_text(encoding="utf-8"))["tables"]
+    try:
+        tables = check_backup(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError) as e:
+        fail(f"Cannot use {path.name}: {e}")
     print("This REPLACES all data in the database with", path.name)
     print("The backup holds", ", ".join(f"{len(rows)} {t}" for t, rows in tables.items()))
     if input("Type RESTORE to continue: ").strip() != "RESTORE":
         fail("Cancelled, nothing was changed")
     conn.autocommit = False             # all or nothing
-    cur.execute("TRUNCATE students, classes, cards, attendance, unknown, settings, changes RESTART IDENTITY")
-    for t in ("students", "classes", "cards", "attendance", "unknown", "settings"):
-        cur.execute(sql.SQL("""INSERT INTO {t} OVERRIDING SYSTEM VALUE
-                               SELECT * FROM jsonb_populate_recordset((SELECT r FROM {t} r LIMIT 0), %s::jsonb)""")
-                    .format(t=sql.Identifier(t)), (json.dumps(tables[t]),))
-        if t not in ("cards", "settings"):      # continue numbering after the restored ids
-            cur.execute(sql.SQL("""SELECT setval(pg_get_serial_sequence(%s, 'id'), COALESCE(MAX(id), 0) + 1, false)
-                                     FROM {}""").format(sql.Identifier(t)), (t,))
+    restore(cur, tables)
     conn.commit()
     conn.autocommit = True
     print("Backup restored")
