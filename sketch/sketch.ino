@@ -21,6 +21,19 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>   // ArduinoJson v7 (Library Manager)
 #include "config.h"
+#include <WiFiClientSecure.h>
+
+// Works with both a laptop server (http://...) and a cloud server (https://...).
+// setInsecure() skips the certificate check: fine for a class demo.
+WiFiClient& netClient() {
+  static WiFiClient plainClient;
+  static WiFiClientSecure secureClient;
+  if (String(SERVER_URL).startsWith("https://")) {
+    secureClient.setInsecure();
+    return secureClient;
+  }
+  return plainClient;
+}
 
 // true = only show the card UID, never contact the server (to test the hardware)
 #define OFFLINE_TEST_MODE false
@@ -141,10 +154,10 @@ void describeHttpError(int code, String& l1, String& l2) {
 
 // Called once at boot: tells the user if the server can be reached.
 bool pingServer(String& l1, String& l2) {
-  WiFiClient client;
+  WiFiClient& client = netClient();
   HTTPClient http;
-  http.setConnectTimeout(3000);
-  http.setTimeout(3000);
+  http.setConnectTimeout(8000);
+  http.setTimeout(8000);
   String url = String(SERVER_URL) + "/api/health";
   int code = -1;
   if (http.begin(client, url)) {
@@ -163,10 +176,10 @@ void maybeHeartbeat() {
   static unsigned long nextAt = 5000;
   if (millis() < nextAt || WiFi.status() != WL_CONNECTED) return;
 
-  WiFiClient client;
+  WiFiClient& client = netClient();
   HTTPClient http;
-  http.setConnectTimeout(1500);
-  http.setTimeout(1500);
+  http.setConnectTimeout(5000);
+  http.setTimeout(5000);
   int code = -1;
   if (http.begin(client, String(SERVER_URL) + "/api/heartbeat")) {
     http.addHeader("Content-Type", "application/json");
@@ -190,10 +203,10 @@ Result sendTap(const String& uid, String& name, bool& late, String& e1, String& 
 
   for (int attempt = 0; attempt < 2; attempt++) {     // one retry on network trouble
     if (WiFi.status() != WL_CONNECTED) break;
-    WiFiClient client;
+    WiFiClient& client = netClient();
     HTTPClient http;
-    http.setConnectTimeout(3000);
-    http.setTimeout(5000);
+    http.setConnectTimeout(8000);
+    http.setTimeout(8000);
     http.setReuse(false);
     if (!http.begin(client, String(SERVER_URL) + "/api/tap")) break;
 
