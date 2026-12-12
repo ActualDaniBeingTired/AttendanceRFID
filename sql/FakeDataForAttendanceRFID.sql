@@ -96,7 +96,7 @@ SELECT
   day,
   CASE WHEN is_late THEN 'late' ELSE 'on_time' END
 FROM decided
-ON CONFLICT (student_id, attendance_date) DO NOTHING;
+ON CONFLICT DO NOTHING;
 
 INSERT INTO unknown (uid, device, tapped_at)
 SELECT upper(substr(md5(random()::text), 1, 8)),

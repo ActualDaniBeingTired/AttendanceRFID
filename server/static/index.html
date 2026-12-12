@@ -4,92 +4,168 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Attendance RFID | Dashboard</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg">
+  <script>
+    // before the page is drawn, so dark mode never flashes white
+    document.documentElement.dataset.theme = localStorage.getItem('theme')
+      || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=3">
 </head>
 <body>
 <div class="app-shell">
   <aside class="sidebar">
-    <div class="brand"><div class="brand-mark">RF</div><div><b>Attend<span>RFID</span></b><small>ATTENDANCE SYSTEM</small></div></div>
-    <div class="nav-label">WORKSPACE</div>
-    <button class="nav-item active" data-view="overview"><span>▦</span> Overview</button>
-    <button class="nav-item" data-view="attendance"><span>▤</span> Attendance</button>
-    <button class="nav-item" data-view="students"><span>♙</span> Students</button>
-    <button class="nav-item" data-view="unknown"><span>⌁</span> Unknown Cards</button>
-    <div class="sidebar-bottom">
-      <div class="device-card"><div class="device-top"><span class="pulse" id="db-pulse"></span> DATABASE</div><b id="system-status">Connecting...</b><small id="db-label">PostgreSQL connection</small></div>
-      <div class="device-card"><div class="device-top"><span class="pulse off" id="reader-pulse"></span> CARD READER</div><b id="reader-status">Waiting for reader...</b><small id="reader-label">No signal from the ESP32 yet</small></div>
+    <div class="brand"><img class="brand-mark" src="/static/icon.svg" alt=""><b>Attend<span>RFID</span></b></div>
+    <nav id="nav" aria-label="Main">
+      <button class="nav-item active" data-view="overview"><svg><use href="/static/icons.svg#squares-four"/></svg>Overview</button>
+      <button class="nav-item" data-view="attendance"><svg><use href="/static/icons.svg#calendar-check"/></svg>Attendance</button>
+      <button class="nav-item" data-view="classes"><svg><use href="/static/icons.svg#chalkboard-teacher"/></svg>Classes</button>
+      <button class="nav-item" data-view="students"><svg><use href="/static/icons.svg#student"/></svg>Students</button>
+      <button class="nav-item in-more" data-view="unknown"><svg><use href="/static/icons.svg#question"/></svg>Unknown cards</button>
+      <button class="nav-item in-more" data-view="changes"><svg><use href="/static/icons.svg#clock-counter-clockwise"/></svg>Undo and backup</button>
+      <button class="nav-item only-phone" id="more-btn" popovertarget="more-menu"><svg><use href="/static/icons.svg#dots-three"/></svg>More</button>
+    </nav>
+    <div class="status-list sidebar-status">
+      <div class="status-row"><span class="pulse off" data-pulse="reader"></span><div><b data-text="reader">Waiting for reader</b><small data-text="reader-detail">No signal from the ESP32 yet</small></div></div>
+      <div class="status-row"><span class="pulse off" data-pulse="db"></span><div><b data-text="db">Connecting</b><small data-text="db-detail">Checking the database</small></div></div>
     </div>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <div><div class="eyebrow">CAMPUS MANAGEMENT / RFID</div><h1 id="page-title">Dashboard Overview</h1></div>
-      <div class="top-actions"><div class="live-pill"><span class="pulse"></span> LIVE DATA</div><div class="date-chip" id="today-label">—</div></div>
+      <div><h1 id="page-title">Overview</h1><p id="page-sub"></p></div>
+      <div class="top-actions">
+        <button class="status-button only-phone" id="status-btn" popovertarget="status-menu"><span class="pulse off" data-pulse="reader"></span><span id="status-short">Reader</span></button>
+        <span class="today" id="today-label"></span>
+        <button class="icon-button" id="theme-btn" aria-label="Switch between light and dark mode" title="Light or dark mode"><svg><use id="theme-icon" href="/static/icons.svg#moon"/></svg></button>
+      </div>
     </header>
 
-    <div id="enrol-banner" class="enrol-banner" hidden></div>
+    <div id="enrol-banner" class="banner" hidden></div>
 
     <section id="view-overview" class="view active">
-      <div class="welcome-row"><div><h2>Attendance overview</h2><p>Summary of today's attendance from RFID taps.</p></div><div class="date-filter"><label for="overview-date">Attendance date</label><input type="date" id="overview-date"></div></div>
-      <div class="stats-grid">
-        <article class="stat-card"><div class="stat-head"><span>Total Students</span><span class="stat-icon violet">♙</span></div><strong id="total-students">—</strong><small>Registered students</small></article>
-        <article class="stat-card"><div class="stat-head"><span>Present</span><span class="stat-icon green">✓</span></div><strong id="present-count">—</strong><small id="ontime-caption">On-time attendance</small></article>
-        <article class="stat-card"><div class="stat-head"><span>Late</span><span class="stat-icon orange">◷</span></div><strong id="late-count">—</strong><small id="late-caption">Arrived after the deadline</small></article>
-        <article class="stat-card"><div class="stat-head"><span>Absent</span><span class="stat-icon red">!</span></div><strong id="absent-count">—</strong><small>Not recorded as present</small></article>
+      <div class="toolbar">
+        <p class="now-line" id="now-line"></p>
+        <div class="toolbar-fields">
+          <label class="inline-field" id="session-field" hidden>Class<select id="overview-class"></select></label>
+          <label class="inline-field">Date<input type="date" id="overview-date"></label>
+        </div>
       </div>
+
+      <div class="stats-grid">
+        <article class="stat-card"><span>Students</span><strong id="total-students">-</strong><small id="total-caption">Registered</small></article>
+        <article class="stat-card good"><span><svg><use href="/static/icons.svg#check-circle"/></svg>Present</span><strong id="present-count">-</strong><small id="ontime-caption">On time</small></article>
+        <article class="stat-card warn"><span><svg><use href="/static/icons.svg#clock"/></svg>Late</span><strong id="late-count">-</strong><small>Included in present</small></article>
+        <button class="stat-card bad" id="absent-toggle" aria-expanded="false" aria-controls="absent-panel"><span><svg><use href="/static/icons.svg#user-minus"/></svg>Absent<svg class="caret"><use href="/static/icons.svg#caret-down"/></svg></span><strong id="absent-count">-</strong><small id="absent-caption">See who is missing</small></button>
+      </div>
+
+      <article class="panel" id="absent-panel" hidden>
+        <div class="panel-heading"><div><h2>Who is not here</h2><p id="absent-hint"></p></div></div>
+        <ul id="absent-list" class="absent-list"></ul>
+      </article>
 
       <div class="content-grid">
-        <article class="panel trend-panel">
-          <div class="panel-heading"><div><h3>Attendance trends</h3><p>Daily attendance activity</p></div><select id="trend-days"><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="60">Last 60 days</option></select></div>
-          <div class="chart-legend"><span><i class="legend-dot blue"></i> Present</span><span><i class="legend-dot orange"></i> Late</span></div>
-          <div id="trend-chart" class="chart-area"><div class="empty-state">Loading chart...</div></div>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Attendance per day</h2><div class="chart-legend"><span><i class="key on-time"></i>On time</span><span><i class="key late"></i>Late</span></div></div><select id="trend-days" aria-label="Period"><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="60">Last 60 days</option></select></div>
+          <div id="trend-chart" class="chart"><div class="empty-state">Loading chart</div></div>
         </article>
         <article class="panel rate-panel">
-          <div class="panel-heading"><div><h3>Attendance rate</h3><p>Selected date</p></div><span class="mini-tag">DAILY</span></div>
-          <div class="rate-wrap"><div class="donut" id="rate-donut"><div><strong id="rate-value">0%</strong><small>Attendance</small></div></div></div>
-          <div class="rate-breakdown"><div><span><i class="legend-dot green"></i> Present</span><b id="rate-present">—</b></div><div><span><i class="legend-dot red"></i> Absent</span><b id="rate-absent">—</b></div></div>
+          <div class="panel-heading"><h2>Attendance rate</h2></div>
+          <div class="donut" id="rate-donut"><strong id="rate-value">0%</strong></div>
+          <p id="rate-caption"></p>
         </article>
       </div>
 
-      <article class="panel table-panel">
-        <div class="panel-heading"><div><h3>Live scans</h3><p>Every tap on the reader appears here within seconds</p></div><span class="mini-tag" id="live-count">0 EVENTS</span></div>
-        <ul id="live-list" class="live-list"><li class="empty-state">Waiting for the first scan...</li></ul>
-      </article>
-
-      <article class="panel table-panel">
-        <div class="panel-heading"><div><h3>Latest attendance</h3><p>Latest RFID taps for the selected date</p></div><button class="text-button" data-goto="attendance">View all →</button></div>
-        <div class="table-wrap"><table><thead><tr><th>STUDENT</th><th>STUDENT ID</th><th>RFID UID</th><th>TIME</th><th>DEVICE</th><th>STATUS</th></tr></thead><tbody id="recent-body"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody></table></div>
-      </article>
+      <div class="content-grid even">
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Live scans</h2><p>Every tap on the reader shows up here</p></div></div>
+          <ul id="live-list" class="live-list"><li class="empty-state">Waiting for the first scan</li></ul>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><div><h2>Latest attendance</h2><p>For the selected date</p></div><button class="text-button" data-goto="attendance">View all</button></div>
+          <ul id="recent-list" class="live-list"><li class="empty-state">Loading</li></ul>
+        </article>
+      </div>
     </section>
 
     <section id="view-attendance" class="view">
-      <div class="welcome-row"><div><h2>Attendance records</h2><p>Search and download student attendance records.</p></div><button class="primary-button" id="export-btn">↓ Export CSV</button></div>
       <div class="panel filters">
-        <div class="filter-field"><label>Search student</label><input id="attendance-search" placeholder="Name, student ID, or UID"></div>
-        <div class="filter-field"><label>Start date</label><input type="date" id="start-date"></div>
-        <div class="filter-field"><label>End date</label><input type="date" id="end-date"></div>
-        <div class="filter-field"><label>Status</label><select id="status-filter"><option value="">All statuses</option><option value="on_time">On time</option><option value="late">Late</option></select></div>
-        <button class="secondary-button" id="apply-filter">Apply filters</button>
+        <label class="field grow">Search<input id="attendance-search" placeholder="Name, student ID, or card UID"></label>
+        <label class="field">From<input type="date" id="start-date"></label>
+        <label class="field">To<input type="date" id="end-date"></label>
+        <label class="field">Status<select id="status-filter"><option value="">All</option><option value="on_time">On time</option><option value="late">Late</option><option value="sick">Sick</option><option value="excused">Excused</option></select></label>
       </div>
-      <article class="panel table-panel"><div class="panel-heading"><div><h3>Attendance log</h3><p id="attendance-count">Records</p></div></div><div class="table-wrap"><table><thead><tr><th>STUDENT</th><th>STUDENT ID</th><th>RFID UID</th><th>DATE</th><th>TIME</th><th>DEVICE</th><th>STATUS</th><th></th></tr></thead><tbody id="attendance-body"><tr><td colspan="8" class="empty-state">Loading...</td></tr></tbody></table></div></article>
+      <article class="panel">
+        <div class="panel-heading"><h2 id="attendance-count">Records</h2><div class="row-actions"><button class="button quiet" id="export-btn"><svg><use href="/static/icons.svg#download-simple"/></svg>Export CSV</button><button class="button" id="add-attendance-btn"><svg><use href="/static/icons.svg#plus"/></svg>Add record</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Student</th><th>Date</th><th>Class</th><th>Time</th><th>Status</th><th>Device</th><th></th></tr></thead><tbody id="attendance-body"><tr><td colspan="7" class="empty-state">Loading</td></tr></tbody></table></div>
+      </article>
+    </section>
+
+    <section id="view-classes" class="view">
+      <article class="panel setting">
+        <div><h2>Usual late time</h2><p>Used when no class is running. Classes have their own late time.</p></div>
+        <form id="late-form" class="row-actions"><input type="time" id="late-after" required aria-label="Usual late time"><button class="button quiet">Save</button></form>
+      </article>
+      <article class="panel">
+        <div class="panel-heading"><div><h2>Class schedule</h2><p>Taps count for a class from 15 minutes before it starts until it ends.</p></div><button class="button" id="add-class-btn"><svg><use href="/static/icons.svg#plus"/></svg>Add class</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Class</th><th>Date</th><th>Time</th><th>Late after</th><th>Present</th><th></th></tr></thead><tbody id="classes-body"><tr><td colspan="6" class="empty-state">Loading</td></tr></tbody></table></div>
+      </article>
     </section>
 
     <section id="view-students" class="view">
-      <div class="welcome-row"><div><h2>Student directory</h2><p>Students and their RFID cards. Use "Add card", then tap the new card on the reader.</p></div><div class="row-actions"><div class="search-box"><input id="student-search" placeholder="Search students..."></div><button class="primary-button" id="add-student-btn">+ Add student</button></div></div>
-      <article class="panel table-panel"><div class="panel-heading"><div><h3>Registered students</h3><p id="student-count">Student records</p></div></div><div class="table-wrap"><table><thead><tr><th>STUDENT</th><th>STUDENT ID</th><th>RFID CARDS</th><th>ATTENDANCE LOGS</th><th>LATE RECORDS</th><th></th></tr></thead><tbody id="students-body"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody></table></div></article>
+      <article class="panel">
+        <div class="panel-heading"><h2 id="student-count">Students</h2><div class="row-actions"><input id="student-search" type="search" placeholder="Search students" aria-label="Search students"><button class="button" id="add-student-btn"><svg><use href="/static/icons.svg#plus"/></svg>Add student</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Student</th><th>Attendance</th><th>Late</th><th>Absent</th><th>Cards</th><th></th></tr></thead><tbody id="students-body"><tr><td colspan="6" class="empty-state">Loading</td></tr></tbody></table></div>
+      </article>
+    </section>
+
+    <section id="view-student" class="view">
+      <button class="text-button back" data-goto="students"><svg><use href="/static/icons.svg#arrow-left"/></svg>All students</button>
+      <div id="student-detail"><div class="panel empty-state">Loading</div></div>
     </section>
 
     <section id="view-unknown" class="view">
-      <div class="welcome-row"><div><h2>Unknown RFID cards</h2><p>Cards that the reader saw but that are not registered yet.</p></div></div>
-      <div class="notice"><b>ℹ Review required</b><span>Check who owns a card before assigning it. Assigning links the card to a student immediately.</span></div>
-      <article class="panel table-panel"><div class="panel-heading"><div><h3>Unrecognized card activity</h3><p id="unknown-count">Unknown scans</p></div></div><div class="table-wrap"><table><thead><tr><th>RFID UID</th><th>SCANS</th><th>LAST SEEN</th><th>DEVICE</th><th>STATUS</th><th></th></tr></thead><tbody id="unknown-body"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody></table></div></article>
+      <article class="panel">
+        <div class="panel-heading"><h2 id="unknown-count">Unknown cards</h2></div>
+        <div class="table-wrap"><table><thead><tr><th>Card UID</th><th>Scans</th><th>Last seen</th><th>Device</th><th></th></tr></thead><tbody id="unknown-body"><tr><td colspan="5" class="empty-state">Loading</td></tr></tbody></table></div>
+      </article>
     </section>
-    <footer>Attendance RFID System <span>•</span> FastAPI + PostgreSQL + ESP32</footer>
+
+    <section id="view-changes" class="view">
+      <article class="panel setting">
+        <div><h2>Backup</h2><p>Saves all students, cards, classes and attendance in one file. Keep it somewhere private.</p></div>
+        <button class="button quiet" id="backup-btn"><svg><use href="/static/icons.svg#download-simple"/></svg>Download backup</button>
+      </article>
+      <article class="panel">
+        <div class="panel-heading"><div><h2>Recent changes</h2><p>The last 100 edits made from this website. Card taps are not listed.</p></div></div>
+        <ul id="changes-list" class="change-list"><li class="empty-state">Loading</li></ul>
+      </article>
+    </section>
   </main>
 </div>
 
-<div id="modal" class="modal-backdrop" hidden><div class="modal" id="modal-box"></div></div>
-<div id="toast" class="toast"></div>
-<script src="/static/app.js"></script>
+<div id="more-menu" class="menu" popover>
+  <button data-goto="unknown"><svg><use href="/static/icons.svg#question"/></svg>Unknown cards</button>
+  <button data-goto="changes"><svg><use href="/static/icons.svg#clock-counter-clockwise"/></svg>Undo and backup</button>
+</div>
+<div id="status-menu" class="menu status-list" popover>
+  <div class="status-row"><span class="pulse off" data-pulse="reader"></span><div><b data-text="reader">Waiting for reader</b><small data-text="reader-detail">No signal from the ESP32 yet</small></div></div>
+  <div class="status-row"><span class="pulse off" data-pulse="db"></span><div><b data-text="db">Connecting</b><small data-text="db-detail">Checking the database</small></div></div>
+</div>
+
+<dialog id="modal"></dialog>
+<dialog id="key-dialog" class="key-dialog">
+  <form id="key-form">
+    <span class="key-icon"><svg><use href="/static/icons.svg#lock-key"/></svg></span>
+    <h2>Unlock editing</h2>
+    <p>Enter the admin key to make changes. It is remembered until you close this tab.</p>
+    <label class="field">Admin key<input type="password" id="key-input" autocomplete="off" required></label>
+    <p class="form-error" id="key-error" role="alert"></p>
+    <div class="dialog-actions"><button type="button" class="button quiet" id="key-cancel">Cancel</button><button class="button">Unlock</button></div>
+  </form>
+</dialog>
+<div id="toast" class="toast" popover="manual" role="status"><span id="toast-text"></span><button id="toast-undo" hidden>Undo</button></div>
+<div id="chart-tip" class="chart-tip" hidden></div>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>
