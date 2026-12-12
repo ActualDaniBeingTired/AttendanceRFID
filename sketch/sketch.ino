@@ -23,18 +23,6 @@
 #include "config.h"
 #include <WiFiClientSecure.h>
 
-// Works with both a laptop server (http://...) and a cloud server (https://...).
-// setInsecure() skips the certificate check: fine for a class demo.
-WiFiClient& netClient() {
-  static WiFiClient plainClient;
-  static WiFiClientSecure secureClient;
-  if (String(SERVER_URL).startsWith("https://")) {
-    secureClient.setInsecure();
-    return secureClient;
-  }
-  return plainClient;
-}
-
 // true = only show the card UID, never contact the server (to test the hardware)
 #define OFFLINE_TEST_MODE false
 
@@ -53,6 +41,18 @@ MFRC522 rfid(SS_PIN, RST_PIN);
 LiquidCrystal_I2C* lcd = nullptr;   // created in setup() once the LCD address is found
 
 enum Result { RES_OK, RES_DUPLICATE, RES_UNKNOWN, RES_DISABLED, RES_ENROLLED, RES_ERROR };
+
+// Works with both a laptop server (http://...) and a cloud server (https://...).
+// setInsecure() skips the certificate check: fine for a class demo.
+WiFiClient& netClient() {
+  static WiFiClient plainClient;
+  static WiFiClientSecure secureClient;
+  if (String(SERVER_URL).startsWith("https://")) {
+    secureClient.setInsecure();
+    return secureClient;
+  }
+  return plainClient;
+}
 
 bool showingMessage = false;
 unsigned long messageShownAt = 0;
